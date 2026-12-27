@@ -44,7 +44,7 @@ BigFix Mobile Enterprise (BEM) is a Go-based caching proxy server that provides 
 
 ## Key Technologies
 
-- **Go 1.21+**: Core implementation language
+- **Go 1.26+**: Core implementation language
 - **Gin Framework**: HTTP server and routing
 - **slog**: Structured logging (Go standard library)
 - **lumberjack**: Automatic log rotation

@@ -4,7 +4,7 @@
 
 ### Prerequisites
 
-- **Go**: Version 1.19 or later
+- **Go**: Version 1.26 or later
 - **Git**: For version control
 - **IDE**: VS Code, GoLand, or similar with Go support
 - **BigFix Server**: Access to development/test BigFix environment
