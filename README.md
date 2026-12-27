@@ -223,6 +223,8 @@ Each server in the `bigfix_servers` array supports:
 
 ## Interactive CLI Commands
 
+The CLI needs a terminal. Without one, for example when running as a service, the server keeps running until it is stopped.
+
 When the BEM server is running, you can use these interactive commands:
 
 ### Cache Management Commands
