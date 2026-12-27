@@ -436,7 +436,7 @@ Debug mode includes source code locations in log messages for easier troubleshoo
 
 ## Development
 
-Built with Go 1.21+ using:
+Built with Go 1.26+ using:
 - **Gin**: HTTP web framework
 - **slog**: Structured logging (Go standard library)
 - **lumberjack**: Automatic log rotation
