@@ -40,3 +40,4 @@ dist/
 rdp.stderr
 rdp.stdout
 cmd/bem/registrations/
+cmd/bem/logs/
