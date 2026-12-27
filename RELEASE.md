@@ -211,7 +211,7 @@ Display in binary:
 make clean
 make build
 
-# Check Go version (requires 1.18+)
+# Check Go version (requires 1.26+)
 go version
 
 # Update dependencies
