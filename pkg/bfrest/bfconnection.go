@@ -26,7 +26,8 @@ type HTTPError struct {
 }
 
 func (e *HTTPError) Error() string {
-	return fmt.Sprintf("HTTP %d %s for URL: %s", e.StatusCode, e.Status, e.URL)
+	// Status already includes the code, e.g. "404 Not Found"
+	return fmt.Sprintf("HTTP %s for URL: %s", e.Status, e.URL)
 }
 
 // IsNotFound returns true if the error is a 404 Not Found
