@@ -70,6 +70,14 @@ func formatTimestamp(unixTime int64) string {
 	return fmt.Sprintf("%d (%s)", unixTime, t.Format("2006-01-02 15:04:05"))
 }
 
+// runWithoutCLI keeps the server running when there is no terminal to read
+// commands from. It never returns: the process runs until it is stopped by a
+// signal or the HTTPS server fails.
+func runWithoutCLI(reason error) {
+	slog.Info("No terminal available, running without the interactive CLI", "reason", reason)
+	select {}
+}
+
 func main() {
 	configFile := flag.String("c", "./bem.json", "Path to the config file")
 	showVersion := flag.Bool("version", false, "Display version information and exit")
@@ -222,29 +230,44 @@ func main() {
 		}
 	}()
 
+	// Services and containers usually run without a terminal. Commands can still
+	// be piped in, but the end of input must not stop the server.
+	interactive := readline.IsTerminal(int(os.Stdin.Fd()))
+
 	// Initialize readline for command history and line editing
-	rl, err := readline.NewEx(&readline.Config{
+	rlConfig := &readline.Config{
 		Prompt:          "bem> ",
-		HistoryFile:     "/tmp/.bem_history",
 		InterruptPrompt: "^C",
 		EOFPrompt:       "exit",
-	})
+	}
+	if interactive {
+		rlConfig.HistoryFile = "/tmp/.bem_history"
+	}
+	rl, err := readline.NewEx(rlConfig)
 	if err != nil {
+		if !interactive {
+			runWithoutCLI(err)
+		}
 		slog.Error("Failed to initialize readline", "error", err)
 		os.Exit(1)
 	}
 	defer rl.Close()
 
-	slog.Info("Interactive CLI started",
-		"prompt", "bem>",
-		"history_file", "/tmp/.bem_history",
-		"tip", "Use up/down arrows for command history, 'exit' to quit")
+	if interactive {
+		slog.Info("Interactive CLI started",
+			"prompt", "bem>",
+			"history_file", rlConfig.HistoryFile,
+			"tip", "Use up/down arrows for command history, 'exit' to quit")
+	}
 
 	// loop and wait for input so the program doesn't exit.
 	for {
 		fmt.Println() // Print newline before prompt
 		query, err := rl.Readline()
 		if err != nil { // io.EOF, readline.ErrInterrupt
+			if !interactive {
+				runWithoutCLI(err)
+			}
 			break
 		}
 
