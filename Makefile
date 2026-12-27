@@ -4,6 +4,7 @@
 #   make build          - Build for current platform
 #   make release        - Build for all platforms (Linux, macOS, Windows)
 #   make packages       - Create release archives (tar.gz and zip)
+#   make installers     - Create .deb, .rpm and Windows installer packages
 #   make clean          - Remove build artifacts
 #   make test           - Run tests
 #   make version        - Display version information
@@ -34,6 +35,9 @@ else
 TAR := tar
 TAR_RENAME := --transform=s
 endif
+
+# Builds the .deb and .rpm packages: https://nfpm.goreleaser.com
+NFPM := nfpm
 
 # Go build flags
 LDFLAGS := -ldflags "-X main.Version=$(VERSION) -X main.BuildDate=$(BUILD_DATE) -X main.GitCommit=$(GIT_COMMIT)"
@@ -85,8 +89,9 @@ packages: release
 	@mkdir -p $(DIST_DIR)
 
 	@echo "Creating source archive..."
-	@git archive --format=tar.gz --prefix=$(PACKAGE_NAME)-$(VERSION)/ HEAD > $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-source.tar.gz
-	@git archive --format=zip --prefix=$(PACKAGE_NAME)-$(VERSION)/ HEAD > $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-source.zip
+	@# Leave out the packages from earlier releases that are committed in dist/
+	@git archive --format=tar.gz --prefix=$(PACKAGE_NAME)-$(VERSION)/ HEAD . ':(exclude)$(DIST_DIR)' > $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-source.tar.gz
+	@git archive --format=zip --prefix=$(PACKAGE_NAME)-$(VERSION)/ HEAD . ':(exclude)$(DIST_DIR)' > $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-source.zip
 
 	@echo "Creating binary archives..."
 	# Linux AMD64
@@ -116,6 +121,33 @@ packages: release
 
 	@echo "Packages created in $(DIST_DIR)/:"
 	@ls -lh $(DIST_DIR)/
+
+# Create installer packages: .deb and .rpm (AMD64) and the Windows installer zip
+WINDOWS_INSTALLER := bem-windows-installer
+WINDOWS_INSTALLER_ZIP := $(PACKAGE_NAME)-$(VERSION)-windows-amd64-installer.zip
+
+.PHONY: installers
+installers: check-nfpm release
+	@echo "Creating installer packages for v$(VERSION)..."
+	@mkdir -p $(DIST_DIR)
+	VERSION=$(VERSION) $(NFPM) package --config nfpm.yaml --packager deb --target $(DIST_DIR)/
+	VERSION=$(VERSION) $(NFPM) package --config nfpm.yaml --packager rpm --target $(DIST_DIR)/
+	@mkdir -p $(BUILD_DIR)/$(WINDOWS_INSTALLER)
+	@cp $(BUILD_DIR)/$(BINARY_NAME)-windows-amd64.exe $(BUILD_DIR)/$(WINDOWS_INSTALLER)/$(BINARY_NAME).exe
+	@cp packaging/windows/install.bat packaging/windows/install.ps1 packaging/windows/uninstall.ps1 \
+		README.md LICENSE $(BUILD_DIR)/$(WINDOWS_INSTALLER)/
+	@sed 's/@VERSION@/$(VERSION)/' packaging/windows/INSTALL.txt > $(BUILD_DIR)/$(WINDOWS_INSTALLER)/INSTALL.txt
+	@rm -f $(DIST_DIR)/$(WINDOWS_INSTALLER_ZIP)
+	@cd $(BUILD_DIR) && zip -qrX ../$(DIST_DIR)/$(WINDOWS_INSTALLER_ZIP) $(WINDOWS_INSTALLER)
+	@echo "Installer packages created in $(DIST_DIR)/"
+
+# Stop before the slow builds if nfpm is missing
+.PHONY: check-nfpm
+check-nfpm:
+	@command -v $(NFPM) >/dev/null || { \
+		echo "nfpm is needed to build the .deb and .rpm packages."; \
+		echo "Install it with 'brew install nfpm' or see https://nfpm.goreleaser.com/install/"; \
+		exit 1; }
 
 # Run tests
 .PHONY: test
@@ -167,6 +199,7 @@ help:
 	@echo "  build          Build for current platform"
 	@echo "  release        Build for all platforms (Linux, macOS, Windows)"
 	@echo "  packages       Create release archives (tar.gz and zip)"
+	@echo "  installers     Create .deb, .rpm and Windows installer packages (needs nfpm)"
 	@echo "  test           Run tests"
 	@echo "  clean          Remove build artifacts"
 	@echo "  version        Display version information"

@@ -70,8 +70,8 @@ Build for all platforms:
 # Build all platform binaries
 make release
 
-# Create distribution packages
-make packages
+# Create distribution packages and installers (installers need nfpm)
+make packages installers
 ```
 
 This creates:
@@ -84,6 +84,10 @@ This creates:
 - **Source archives**:
   - `bigfix-mobile-enterprise-1.1.0-source.tar.gz`
   - `bigfix-mobile-enterprise-1.1.0-source.zip`
+- **Installers**:
+  - `bigfix-mobile-enterprise_1.1.0_amd64.deb`
+  - `bigfix-mobile-enterprise-1.1.0-1.x86_64.rpm`
+  - `bigfix-mobile-enterprise-1.1.0-windows-amd64-installer.zip`
 
 ### 4. Test the Release Build
 
@@ -124,6 +128,7 @@ git push origin v1.1.0
 6. Attach release artifacts from `dist/` directory:
    - All `.tar.gz` files
    - All `.zip` files
+   - The `.deb` and `.rpm` files
 7. Click "Publish release"
 
 ## Hotfix Process (Emergency Bug Fixes)
@@ -167,6 +172,7 @@ git push origin v1.1.1
 make build          # Build for current platform only
 make release        # Build for all platforms (Linux, macOS, Windows)
 make packages       # Create release archives (.tar.gz, .zip)
+make installers     # Create .deb, .rpm and Windows installer packages (needs nfpm)
 make test           # Run tests
 make clean          # Remove build artifacts
 make version        # Display current version info
