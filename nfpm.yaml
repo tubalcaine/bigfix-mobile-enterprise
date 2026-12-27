@@ -1,7 +1,7 @@
 name: bigfix-mobile-enterprise
 arch: amd64
 platform: linux
-version: v1.0.2
+version: ${VERSION}  # set by "make installers" from the VERSION file
 section: net
 priority: optional
 maintainer: BigFix BEM Development Team
