@@ -21,6 +21,20 @@ PACKAGE_NAME := bigfix-mobile-enterprise
 BUILD_DIR := build
 DIST_DIR := dist
 
+# Archive tool: macOS ships BSD tar, Linux ships GNU tar, and they use
+# different options to rename files inside an archive. TAR_RENAME is followed
+# directly by the quoted /old/new/ pattern, with no space.
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+# Use the system tar explicitly, in case GNU tar is first in PATH. The extra
+# settings keep macOS metadata (._ files, xattrs) out of the archives.
+TAR := COPYFILE_DISABLE=1 /usr/bin/tar --no-xattrs
+TAR_RENAME := -s
+else
+TAR := tar
+TAR_RENAME := --transform=s
+endif
+
 # Go build flags
 LDFLAGS := -ldflags "-X main.Version=$(VERSION) -X main.BuildDate=$(BUILD_DATE) -X main.GitCommit=$(GIT_COMMIT)"
 
@@ -42,7 +56,7 @@ $(BUILD_DIR)/$(BINARY_NAME): $(GO_FILES) VERSION
 
 # Build for all platforms
 .PHONY: release
-release: clean
+release: clean-build
 	@echo "Building releases for all platforms..."
 	@mkdir -p $(BUILD_DIR)
 
@@ -76,26 +90,27 @@ packages: release
 
 	@echo "Creating binary archives..."
 	# Linux AMD64
-	@tar -czf $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-linux-amd64.tar.gz \
-		-C $(BUILD_DIR) $(BINARY_NAME)-linux-amd64 \
-		--transform 's/$(BINARY_NAME)-linux-amd64/$(BINARY_NAME)/'
+	@$(TAR) -czf $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-linux-amd64.tar.gz \
+		$(TAR_RENAME)'/$(BINARY_NAME)-linux-amd64/$(BINARY_NAME)/' \
+		-C $(BUILD_DIR) $(BINARY_NAME)-linux-amd64
 
 	# Linux ARM64
-	@tar -czf $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-linux-arm64.tar.gz \
-		-C $(BUILD_DIR) $(BINARY_NAME)-linux-arm64 \
-		--transform 's/$(BINARY_NAME)-linux-arm64/$(BINARY_NAME)/'
+	@$(TAR) -czf $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-linux-arm64.tar.gz \
+		$(TAR_RENAME)'/$(BINARY_NAME)-linux-arm64/$(BINARY_NAME)/' \
+		-C $(BUILD_DIR) $(BINARY_NAME)-linux-arm64
 
 	# macOS AMD64
-	@tar -czf $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-darwin-amd64.tar.gz \
-		-C $(BUILD_DIR) $(BINARY_NAME)-darwin-amd64 \
-		--transform 's/$(BINARY_NAME)-darwin-amd64/$(BINARY_NAME)/'
+	@$(TAR) -czf $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-darwin-amd64.tar.gz \
+		$(TAR_RENAME)'/$(BINARY_NAME)-darwin-amd64/$(BINARY_NAME)/' \
+		-C $(BUILD_DIR) $(BINARY_NAME)-darwin-amd64
 
 	# macOS ARM64
-	@tar -czf $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-darwin-arm64.tar.gz \
-		-C $(BUILD_DIR) $(BINARY_NAME)-darwin-arm64 \
-		--transform 's/$(BINARY_NAME)-darwin-arm64/$(BINARY_NAME)/'
+	@$(TAR) -czf $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-darwin-arm64.tar.gz \
+		$(TAR_RENAME)'/$(BINARY_NAME)-darwin-arm64/$(BINARY_NAME)/' \
+		-C $(BUILD_DIR) $(BINARY_NAME)-darwin-arm64
 
 	# Windows AMD64 (zip)
+	@rm -f $(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-windows-amd64.zip
 	@cd $(BUILD_DIR) && zip -q ../$(DIST_DIR)/$(PACKAGE_NAME)-$(VERSION)-windows-amd64.zip $(BINARY_NAME)-windows-amd64.exe
 	@cd $(DIST_DIR) && unzip -l $(PACKAGE_NAME)-$(VERSION)-windows-amd64.zip | grep $(BINARY_NAME)
 
@@ -108,7 +123,12 @@ test:
 	@echo "Running tests..."
 	go test -v ./...
 
-# Clean build artifacts
+# Remove compiled binaries only, leaving existing packages in dist/ alone
+.PHONY: clean-build
+clean-build:
+	@rm -rf $(BUILD_DIR)
+
+# Clean build artifacts, including everything in dist/
 .PHONY: clean
 clean:
 	@echo "Cleaning build artifacts..."
